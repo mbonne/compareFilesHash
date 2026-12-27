@@ -4,8 +4,23 @@
 
 param(
     [Parameter(Position = 0, ValueFromRemainingArguments)]
-    [string[]]$Path
+    [string[]]$Path,
+
+    [Alias('h')]
+    [switch]$Help
 )
+
+if ($Help) {
+    @'
+Usage: gethash.ps1 <file> [more files...]
+
+Prints SHA1, SHA256, SHA512 and MD5 for each file.
+With no file, prompts for a path.
+
+Exit codes: 0 ok, 1 if any file missing.
+'@ | Write-Host
+    exit 0
+}
 
 if (-not $Path) {
     $Path = Read-Host "Enter path to file"
@@ -15,11 +30,11 @@ if (-not $Path) {
 $rc = 0
 foreach ($f in $Path) {
     if (-not (Test-Path -LiteralPath $f -PathType Leaf)) {
-        Write-Error "File not found: $f"
+        Write-Host "File not found: $f" -ForegroundColor Red
         $rc = 1
         continue
     }
-    Write-Host "== $f"
+    Write-Host "== $f" -ForegroundColor Green
     foreach ($algo in 'SHA1', 'SHA256', 'SHA512', 'MD5') {
         $h = (Get-FileHash -LiteralPath $f -Algorithm $algo).Hash.ToLower()
         Write-Host ("{0,-8} {1}" -f ($algo + ':'), $h)

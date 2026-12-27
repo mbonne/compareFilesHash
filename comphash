@@ -10,6 +10,40 @@
 
 set -u
 
+if [ -t 1 ]; then
+  GREEN=$'\033[32m'; RED=$'\033[31m'; YELLOW=$'\033[33m'; RESET=$'\033[0m'
+else
+  GREEN=""; RED=""; YELLOW=""; RESET=""
+fi
+
+usage() {
+  cat <<EOF
+Usage: comphash FILE [HASH] [ALGO]
+
+  FILE  path to the file to check
+  HASH  expected/published hash (case-insensitive, whitespace ignored)
+  ALGO  md5, sha1, sha256, sha512 (auto-detected from hash length if omitted)
+
+Omit HASH and/or ALGO to be prompted interactively.
+
+Exit codes: 0 match, 1 mismatch, 2 usage/input error.
+
+Examples:
+  comphash app.dmg 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+  comphash app.dmg 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824 sha256
+  comphash            # interactive prompts
+EOF
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+esac
+if [ "$#" -gt 3 ]; then
+  echo "${RED}Too many arguments.${RESET}" >&2
+  usage >&2
+  exit 2
+fi
+
 hash_md5() {
   if command -v md5sum >/dev/null 2>&1; then
     md5sum -- "$1" | awk '{print $1}'
@@ -53,7 +87,7 @@ if [ -z "$file" ]; then
   read -r -e -p "Enter path to file: " file || exit 2
 fi
 if [ ! -f "$file" ]; then
-  echo "File not found: $file" >&2
+  echo "${RED}File not found: $file${RESET}" >&2
   exit 2
 fi
 
@@ -65,7 +99,7 @@ fi
 # strip whitespace and lowercase so pasted/upper-case hashes work
 hash=$(printf '%s' "$hash" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
 if [ -z "$hash" ]; then
-  echo "No hash entered." >&2
+  echo "${RED}No hash entered.${RESET}" >&2
   exit 2
 fi
 
@@ -82,19 +116,20 @@ if [ -z "$algo" ]; then
 fi
 algo=$(printf '%s' "$algo" | tr '[:upper:]' '[:lower:]')
 if ! compute "$algo" "$file" >/dev/null 2>&1; then
-  echo "Unknown algorithm: $algo (use md5, sha1, sha256, sha512)" >&2
+  echo "${RED}Unknown algorithm: $algo (use md5, sha1, sha256, sha512)${RESET}" >&2
+  usage >&2
   exit 2
 fi
 
 actual=$(compute "$algo" "$file")
 
 if [ "$actual" = "$hash" ]; then
-  echo "MATCH ($algo)"
+  echo "${GREEN}MATCH ($algo)${RESET}"
   echo "  expected: $hash"
   echo "  actual:   $actual"
   exit 0
 else
-  echo "MISMATCH ($algo)" >&2
+  echo "${RED}MISMATCH ($algo)${RESET}" >&2
   echo "  expected: $hash" >&2
   echo "  actual:   $actual" >&2
   exit 1

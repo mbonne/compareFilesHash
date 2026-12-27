@@ -1,8 +1,30 @@
 #!/usr/bin/env bash
 # gethash - print SHA-1, SHA-256, SHA-512 and MD5 for one or more files.
+# Usage: gethash [FILE...]   (prompts if no file given)
 # Works on macOS and Linux (Ubuntu/WSL2). Exit 0 ok, 1 if any file missing.
 
 set -u
+
+if [ -t 1 ]; then
+  GREEN=$'\033[32m'; RESET=$'\033[0m'
+else
+  GREEN=""; RESET=""
+fi
+
+usage() {
+  cat <<EOF
+Usage: gethash [FILE...]
+
+Prints SHA-1, SHA-256, SHA-512 and MD5 for each file.
+With no arguments, prompts for a file path.
+
+Exit codes: 0 ok, 1 if any file missing.
+EOF
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+esac
 
 hash_md5() {
   if command -v md5sum >/dev/null 2>&1; then
@@ -39,7 +61,7 @@ for f in "${files[@]}"; do
     rc=1
     continue
   fi
-  echo "== $f"
+  echo "${GREEN}== $f${RESET}"
   hash_file "$f"
 done
 exit "$rc"

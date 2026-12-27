@@ -16,8 +16,30 @@ param(
 
     [Parameter(Position = 2)]
     [ValidatePattern('(?i)^(md5|sha1|sha256|sha512)$')]
-    [string]$Algorithm
+    [string]$Algorithm,
+
+    [Alias('h')]
+    [switch]$Help
 )
+
+function Show-Usage {
+    @'
+Usage: comphash.ps1 [-File] <path> [-Hash] <hash> [-Algorithm <algo>]
+
+  -File        path to the file to check (positional)
+  -Hash        expected/published hash, case-insensitive, whitespace ignored
+  -Algorithm   md5, sha1, sha256, sha512 (auto-detected from hash length if omitted)
+
+Omit -Hash and/or -Algorithm to be prompted interactively.
+
+Exit codes: 0 match, 1 mismatch, 2 usage/input error.
+
+Examples:
+  .\comphash.ps1 .\app.zip 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+  .\comphash.ps1 .\app.zip <hash> sha256
+  .\comphash.ps1                # interactive prompts
+'@ | Write-Host
+}
 
 function Get-AlgoFromLength([string]$h) {
     switch ($h.Length) {
@@ -29,11 +51,13 @@ function Get-AlgoFromLength([string]$h) {
     }
 }
 
+if ($Help) { Show-Usage; exit 0 }
+
 if (-not $File) {
     $File = Read-Host "Enter path to file"
 }
 if (-not (Test-Path -LiteralPath $File -PathType Leaf)) {
-    Write-Error "File not found: $File"
+    Write-Host "File not found: $File" -ForegroundColor Red
     exit 2
 }
 
@@ -42,7 +66,7 @@ if (-not $Hash) {
 }
 $Hash = ($Hash -replace '\s', '').ToLower()
 if (-not $Hash) {
-    Write-Error "No hash entered."
+    Write-Host "No hash entered." -ForegroundColor Red
     exit 2
 }
 
@@ -52,7 +76,8 @@ if (-not $Algorithm) {
 if (-not $Algorithm) {
     $choice = Read-Host "Hash length unrecognized. Algorithm (md5/sha1/sha256/sha512)"
     if ($choice -notmatch '^(?i)(md5|sha1|sha256|sha512)$') {
-        Write-Error "Invalid algorithm: $choice"
+        Write-Host "Invalid algorithm: $choice" -ForegroundColor Red
+        Show-Usage
         exit 2
     }
     $Algorithm = $choice
@@ -61,17 +86,17 @@ if (-not $Algorithm) {
 try {
     $actual = (Get-FileHash -LiteralPath $File -Algorithm $Algorithm.ToUpper()).Hash.ToLower()
 } catch {
-    Write-Error $_
+    Write-Host $_ -ForegroundColor Red
     exit 2
 }
 
 if ($actual -eq $Hash) {
-    Write-Host "MATCH ($($Algorithm.ToUpper()))"
+    Write-Host "MATCH ($($Algorithm.ToUpper()))" -ForegroundColor Green
     Write-Host "  expected: $Hash"
     Write-Host "  actual:   $actual"
     exit 0
 } else {
-    Write-Host "MISMATCH ($($Algorithm.ToUpper()))"
+    Write-Host "MISMATCH ($($Algorithm.ToUpper()))" -ForegroundColor Red
     Write-Host "  expected: $Hash"
     Write-Host "  actual:   $actual"
     exit 1
