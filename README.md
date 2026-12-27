@@ -2,25 +2,25 @@
 
 Check a downloaded file against its published hash without eyeballing two long strings.
 
-Two small interactive shell scripts. `comphash` compares a file's hash with the one the publisher gave you and tells you whether they match. `gethash` prints every common hash for a file. Comparing by eye is tedious and error prone; these do it for you.
+Two shell scripts for macOS and Linux (Ubuntu/WSL2), plus PowerShell versions for Windows. `comphash` compares a file's hash with the one the publisher gave you and tells you whether they match. `gethash` prints every common hash for a file.
 
 ## Scripts
 
 | Script | What it does |
 |---|---|
-| `comphash` | Prompts for a file path and the expected hash, lets you pick the algorithm, then reports match or mismatch. Case-insensitive, so upper-case published hashes work. |
-| `gethash` | Prints SHA-1, SHA-256, SHA-512 and MD5 for a file. Pass the path as an argument or enter it when prompted. |
+| `comphash` | Compares a file against an expected hash, reports match or mismatch. |
+| `gethash` | Prints SHA-1, SHA-256, SHA-512 and MD5 for one or more files. |
+| `comphash.ps1` | PowerShell version of `comphash`. |
+| `gethash.ps1` | PowerShell version of `gethash`. |
 
 Supported algorithms: SHA-1, SHA-256, SHA-512, MD5.
 
 ## Requirements
 
-- macOS (uses the built-in `shasum` and `md5`)
-- bash
+- macOS or Linux: bash. Uses `md5sum`/`sha*sum` on Linux, `md5`/`shasum` on macOS automatically.
+- Windows: Windows PowerShell 5.1+ or PowerShell 7 (built-in `Get-FileHash`).
 
-Not currently tested on Linux, where `md5` is not available by default.
-
-## Install
+## Install (macOS/Linux)
 
 ```sh
 mkdir -p "$HOME/bin"
@@ -28,18 +28,40 @@ ln -s "/path/to/compareFilesHash/comphash" "$HOME/bin/comphash"
 ln -s "/path/to/compareFilesHash/gethash" "$HOME/bin/gethash"
 ```
 
-Make sure `$HOME/bin` is on your `PATH` (add `export PATH="$HOME/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`), then open a new terminal.
+Make sure `$HOME/bin` is on your `PATH`.
 
 ## Usage
 
+Non-interactive (scriptable):
+
+```sh
+comphash ~/Downloads/app.dmg <published-hash>          # algorithm detected from hash length
+comphash ~/Downloads/app.dmg <published-hash> sha256   # explicit algorithm
+gethash file1 file2 file3
+```
+
+Interactive (no arguments, prompts for file and hash):
+
 ```sh
 comphash
-# Enter Path To File: ~/Downloads/app.dmg
-# Enter Files Correct Hash: <paste published hash>
-# Select Hash comparison you need: 2   (SHA-256)
-
-gethash ~/Downloads/app.dmg
+gethash
 ```
+
+Exit codes: `0` match, `1` mismatch, `2` usage/input error. So you can use it in scripts:
+
+```sh
+comphash app.dmg "$EXPECTED_SHA256" && echo "OK, installing"
+```
+
+PowerShell:
+
+```powershell
+.\comphash.ps1 -File .\app.zip -Hash <published-hash>
+.\comphash.ps1 .\app.zip <published-hash>            # positional, same as above
+.\gethash.ps1 .\app.zip
+```
+
+Hash comparison is case-insensitive and ignores whitespace, so pasted or upper-case hashes work. If the algorithm is not given, it is detected from the hash length: 32 hex chars = MD5, 40 = SHA-1, 64 = SHA-256, 128 = SHA-512.
 
 ## Caution
 

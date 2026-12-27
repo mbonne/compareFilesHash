@@ -1,50 +1,45 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# gethash - print SHA-1, SHA-256, SHA-512 and MD5 for one or more files.
+# Works on macOS and Linux (Ubuntu/WSL2). Exit 0 ok, 1 if any file missing.
 
-###===============================================================##
-##
-##            Name:  gethash
-##          Author:  mbonne
-##         Purpose:  Lists the hash values of a file
-##         Created:  2022-02-20
-##   Last Modified:
-##         Version:  1
-##    Source Notes:
-##
-##
-##
-###===============================================================##
+set -u
 
-###==========================VARIABLES============================##
-
-fileToCheck="$1"
-
-###===============================================================##
-
-getHash(){
-
-  if [ -z "$1" ]
-  then
-    echo "No argument supplied"
-    read -e -r -p "Enter Path To File: " fileToCheck
-    [ ! -e "$fileToCheck" ] && echo -e "\033[33;31m File Not Found. \n You Entered: $fileToCheck" && exit 1
+hash_md5() {
+  if command -v md5sum >/dev/null 2>&1; then
+    md5sum -- "$1" | awk '{print $1}'
+  else
+    md5 -q "$1"          # macOS
   fi
-
-  #for f in $fileToCheck
-  #do
-    echo -e "\n\033[33;32m SHA-1: $(shasum -a 1 "$fileToCheck" | awk '{print $1}') \n"
-    
-    echo -e "\033[33;32m SHA-256: $(shasum -a 256 "$fileToCheck" | awk '{print $1}') \n"
-
-    echo -e "\033[33;32m SHA-512: $(shasum -a 512 "$fileToCheck" | awk '{print $1}') \n"
-
-    echo -e "\033[33;32m md5: $(md5 "$fileToCheck" | awk '{print $NF}') \n"
-
-  #done
-
 }
 
+hash_sha() { # $1 = bit length, $2 = file
+  local tool="sha$1sum"
+  if command -v "$tool" >/dev/null 2>&1; then
+    "$tool" -- "$2" | awk '{print $1}'
+  else
+    shasum -a "$1" -- "$2" | awk '{print $1}'   # macOS
+  fi
+}
 
-getHash "$@"
+hash_file() {
+  printf 'SHA-1:    %s\nSHA-256:  %s\nSHA-512:  %s\nMD5:      %s\n' \
+    "$(hash_sha 1 "$1")" "$(hash_sha 256 "$1")" "$(hash_sha 512 "$1")" "$(hash_md5 "$1")"
+}
 
+files=("$@")
+if [ "${#files[@]}" -eq 0 ]; then
+  read -r -e -p "Enter path to file: " f || exit 1
+  files=("$f")
+fi
 
-exit $?
+rc=0
+for f in "${files[@]}"; do
+  if [ ! -f "$f" ]; then
+    echo "File not found: $f" >&2
+    rc=1
+    continue
+  fi
+  echo "== $f"
+  hash_file "$f"
+done
+exit "$rc"

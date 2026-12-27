@@ -1,87 +1,101 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# comphash - compare a file against its published hash.
+#
+# Usage: comphash FILE [HASH] [ALGO]
+#   ALGO: md5, sha1, sha256, sha512
+#   Omit HASH and ALGO to be prompted. Omit ALGO and the algorithm is
+#   detected from the hash length (32=md5, 40=sha1, 64=sha256, 128=sha512).
+#
+# Exit: 0 match, 1 mismatch, 2 usage/input error.
 
-## Check md5 and sha1 hash
-# https://www.dyclassroom.com/howto-mac/how-to-verify-checksum-on-a-mac-md5-sha1-sha256-etc
-# http://osxdaily.com/2012/02/05/check-sha1-checksum-in-mac-os-x/
-# http://osxdaily.com/2009/10/13/check-md5-hash-on-your-mac/
-#When referring to a hexadecimal string output, it is case insensitive. A textual representation of binary data.
-#http://en.wikipedia.org/wiki/Hexadecimal
+set -u
 
-###===============================================================##
-
-
-compHash(){
-  while true; do
-  # read will take user input and assign it to variable - fileToCompare, correctHash
-  read -e -r -p "Enter Path To File: " fileToCompare
-  if [ ! -e "$fileToCompare" ] ; then
-    echo -e "File Not Found. \n Enter Correct Filepath." >&2
+hash_md5() {
+  if command -v md5sum >/dev/null 2>&1; then
+    md5sum -- "$1" | awk '{print $1}'
   else
-    break
+    md5 -q "$1"          # macOS
   fi
-done
-
-while true; do
-  read -e -r -p "Enter Files Correct Hash: " correctHash
-  if [  -z "$correctHash" ] ; then
-    echo -e "No Hash Value Entered." >&2
-  else
-    break
-  fi
-done
-
-# Bash Menu Script
-PS3='Select Hash comparison you need: '
-options=("SHA-1" "SHA-256" "SHA-512" "md5" "Quit")
-select opt in "${options[@]}"
-do
-  case $opt in
-    "SHA-1")
-      echo "Comparing SHA-1 values"
-      hashOption=$(shasum -a 1 "$fileToCompare" | awk '{print $1}')
-      break
-      ;;
-    "SHA-256")
-      echo "Comparing SHA-256 values"
-      hashOption=$(shasum -a 256 "$fileToCompare" | awk '{print $1}')
-      break
-      ;;
-    "SHA-512")
-      echo "Comparing SHA-512 values"
-      hashOption=$(shasum -a 512 "$fileToCompare" | awk '{print $1}')
-      break
-      ;;
-    "md5")
-      echo "you chose choice $REPLY which is $opt"
-      hashOption=$(md5 "$fileToCompare" | awk '{print $4}')
-      break
-      ;;
-    "Quit")
-      echo -e "\033[33;31m Comparison Aborted"
-      exit 0
-      ;;
-    *) echo -e "\033[33;31m invalid option $REPLY";;
-  esac
-done
-
-calculatedHash=$hashOption
-#taking the user inputted correctHash and converts to lowercase in the event website displays the hash all in CAPs
-lowerCaseHash=$(echo "$correctHash" | tr '[:upper:]' '[:lower:]')
-
-if [[ "${calculatedHash}" == "${lowerCaseHash}" ]]; then
-  echo -e "\033[33;32m The Hash looks good."
-  echo -e "\033[33;32m Correct Hash:    $correctHash"
-  echo -e "\033[33;32m Your files Hash: $calculatedHash"
-else
-  echo -e "\033[33;31m Uh Oh Hash does not match..." # RED \033[33;31m
-  echo -e "\033[33;32m The Correct Hash: $correctHash" # GREEN \033[33;32m
-  echo -e "\033[33;31m Your files Hash:  $calculatedHash"
-fi
-
 }
 
+hash_sha() { # $1 = bit length, $2 = file
+  local tool="sha$1sum"
+  if command -v "$tool" >/dev/null 2>&1; then
+    "$tool" -- "$2" | awk '{print $1}'
+  else
+    shasum -a "$1" -- "$2" | awk '{print $1}'   # macOS
+  fi
+}
 
-compHash "$@"
+compute() { # $1 = algo, $2 = file
+  case "$1" in
+    md5)    hash_md5 "$2" ;;
+    sha1)   hash_sha 1 "$2" ;;
+    sha256) hash_sha 256 "$2" ;;
+    sha512) hash_sha 512 "$2" ;;
+    *) return 1 ;;
+  esac
+}
 
+algo_from_len() {
+  case "${#1}" in
+    32) echo md5 ;;
+    40) echo sha1 ;;
+    64) echo sha256 ;;
+    128) echo sha512 ;;
+    *) echo "" ;;
+  esac
+}
 
-exit $?
+# --- gather file ---
+file="${1:-}"
+if [ -z "$file" ]; then
+  read -r -e -p "Enter path to file: " file || exit 2
+fi
+if [ ! -f "$file" ]; then
+  echo "File not found: $file" >&2
+  exit 2
+fi
+
+# --- gather hash ---
+hash="${2:-}"
+if [ -z "$hash" ]; then
+  read -r -e -p "Enter expected hash: " hash || exit 2
+fi
+# strip whitespace and lowercase so pasted/upper-case hashes work
+hash=$(printf '%s' "$hash" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+if [ -z "$hash" ]; then
+  echo "No hash entered." >&2
+  exit 2
+fi
+
+# --- gather algo ---
+algo="${3:-}"
+if [ -z "$algo" ]; then
+  algo=$(algo_from_len "$hash")
+fi
+if [ -z "$algo" ]; then
+  # unknown length: ask
+  select a in md5 sha1 sha256 sha512; do
+    [ -n "$a" ] && { algo="$a"; break; }
+  done
+fi
+algo=$(printf '%s' "$algo" | tr '[:upper:]' '[:lower:]')
+if ! compute "$algo" "$file" >/dev/null 2>&1; then
+  echo "Unknown algorithm: $algo (use md5, sha1, sha256, sha512)" >&2
+  exit 2
+fi
+
+actual=$(compute "$algo" "$file")
+
+if [ "$actual" = "$hash" ]; then
+  echo "MATCH ($algo)"
+  echo "  expected: $hash"
+  echo "  actual:   $actual"
+  exit 0
+else
+  echo "MISMATCH ($algo)" >&2
+  echo "  expected: $hash" >&2
+  echo "  actual:   $actual" >&2
+  exit 1
+fi
