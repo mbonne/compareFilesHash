@@ -43,22 +43,28 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### Windows (PowerShell)
 
-No symlink convention on Windows, so point `PATH` straight at the repo folder. Run once:
+No symlink convention without admin rights, so use one common bin directory on `PATH` and copy the scripts into it:
 
 ```powershell
 $repo = "C:\tools\compareFilesHash"   # wherever you cloned it
+$bin  = "C:\tools\bin"                # your one common script/bin dir
+
+New-Item -ItemType Directory -Force -Path $bin | Out-Null
+Copy-Item "$repo\comphash.ps1", "$repo\gethash.ps1" -Destination $bin -Force
+
+# add $bin to user PATH once:
 [Environment]::SetEnvironmentVariable(
-    "Path", "$([Environment]::GetEnvironmentVariable('Path', 'User'));$repo", "User")
+    "Path", "$([Environment]::GetEnvironmentVariable('Path', 'User'));$bin", "User")
 ```
 
-Open a new terminal, then call `comphash.ps1` / `gethash.ps1` from anywhere:
+Open a new terminal, then call from anywhere:
 
 ```powershell
 comphash.ps1 .\app.zip <published-hash>
 gethash.ps1 .\app.zip
 ```
 
-If you prefer not to touch `PATH`, copy the two `.ps1` files into any directory already on `PATH` instead (e.g. `C:\Windows\System32` or a folder you already have there).
+Note: copies do not update on `git pull`. Re-run the `Copy-Item` line after pulling, or keep the repo folder itself on `PATH` instead if you prefer live updates.
 
 ## Usage
 
