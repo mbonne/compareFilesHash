@@ -20,15 +20,45 @@ Supported algorithms: SHA-1, SHA-256, SHA-512, MD5.
 - macOS or Linux: bash. Uses `md5sum`/`sha*sum` on Linux, `md5`/`shasum` on macOS automatically.
 - Windows: Windows PowerShell 5.1+ or PowerShell 7 (built-in `Get-FileHash`).
 
-## Install (macOS/Linux)
+## Install
+
+The common theme: keep the repo wherever you clone it, and put one bin directory on your `PATH` with symlinks (or the repo folder itself) pointing into it. Then every tool is callable from anywhere, and `git pull` in the repo updates everything.
+
+### macOS/Linux
+
+Use `~/.local/bin` (already on `PATH` by default on Ubuntu; add it yourself on macOS):
 
 ```sh
-mkdir -p "$HOME/bin"
-ln -s "/path/to/compareFilesHash/comphash" "$HOME/bin/comphash"
-ln -s "/path/to/compareFilesHash/gethash" "$HOME/bin/gethash"
+REPO="$HOME/src/compareFilesHash"   # wherever you cloned it
+mkdir -p "$HOME/.local/bin"
+ln -s "$REPO/comphash" "$HOME/.local/bin/comphash"
+ln -s "$REPO/gethash"  "$HOME/.local/bin/gethash"
 ```
 
-Make sure `$HOME/bin` is on your `PATH`.
+If `~/.local/bin` is not on your `PATH` (macOS, or older Ubuntu), add to `~/.bashrc` or `~/.zshrc`:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+### Windows (PowerShell)
+
+No symlink convention on Windows, so point `PATH` straight at the repo folder. Run once:
+
+```powershell
+$repo = "C:\tools\compareFilesHash"   # wherever you cloned it
+[Environment]::SetEnvironmentVariable(
+    "Path", "$([Environment]::GetEnvironmentVariable('Path', 'User'));$repo", "User")
+```
+
+Open a new terminal, then call `comphash.ps1` / `gethash.ps1` from anywhere:
+
+```powershell
+comphash.ps1 .\app.zip <published-hash>
+gethash.ps1 .\app.zip
+```
+
+If you prefer not to touch `PATH`, copy the two `.ps1` files into any directory already on `PATH` instead (e.g. `C:\Windows\System32` or a folder you already have there).
 
 ## Usage
 
