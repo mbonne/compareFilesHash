@@ -83,6 +83,8 @@ comphash
 gethash
 ```
 
+Run with `-h` (or `--help`) for usage tips. Match prints in green, mismatch in red (colors disabled when output is piped, so script output stays clean).
+
 Exit codes: `0` match, `1` mismatch, `2` usage/input error. So you can use it in scripts:
 
 ```sh
