@@ -1,18 +1,31 @@
 #!/usr/bin/env bash
-# gethash - print SHA-1, SHA-256, SHA-512 and MD5 for one or more files.
-# Usage: gethash [FILE...]   (prompts if no file given)
-# Works on macOS and Linux (Ubuntu/WSL2). Exit 0 ok, 1 if any file missing.
+###
+##
+##          Name:  gethash
+##       Purpose:  Print SHA-1, SHA-256, SHA-512 and MD5 for one or more
+##                 files. Prompts for a path when no file given. Works on
+##                 macOS and Linux. Depends on md5sum/shasum or md5/shasum
+##                 (macOS), awk.
+##       Created:  2019-03-17
+## Last Modified:  2026-12-28
+##       Version:  2
+##        Source:  https://github.com/mbonne/compareFilesHash
+###
+# Usage: gethash [FILE...]
+# Exit: 0 ok, 1 if any file missing.
 
 set -u
 
-if [ -t 1 ]; then
-  GREEN=$'\033[32m'; RESET=$'\033[0m'
+if [[ -t 1 ]]; then
+	GREEN=$'\033[32m'
+	RESET=$'\033[0m'
 else
-  GREEN=""; RESET=""
+	GREEN=''
+	RESET=''
 fi
 
 usage() {
-  cat <<EOF
+	cat <<EOF
 Usage: gethash [FILE...]
 
 Prints SHA-1, SHA-256, SHA-512 and MD5 for each file.
@@ -23,45 +36,45 @@ EOF
 }
 
 case "${1:-}" in
-  -h|--help) usage; exit 0 ;;
+	-h|--help) usage; exit 0 ;;
 esac
 
 hash_md5() {
-  if command -v md5sum >/dev/null 2>&1; then
-    md5sum -- "$1" | awk '{print $1}'
-  else
-    md5 -q "$1"          # macOS
-  fi
+	if command -v md5sum >/dev/null 2>&1; then
+		md5sum -- "$1" | awk '{print $1}'
+	else
+		md5 -q "$1"		# macOS
+	fi
 }
 
 hash_sha() { # $1 = bit length, $2 = file
-  local tool="sha$1sum"
-  if command -v "$tool" >/dev/null 2>&1; then
-    "$tool" -- "$2" | awk '{print $1}'
-  else
-    shasum -a "$1" -- "$2" | awk '{print $1}'   # macOS
-  fi
+	local tool="sha$1sum"
+	if command -v "$tool" >/dev/null 2>&1; then
+		"$tool" -- "$2" | awk '{print $1}'
+	else
+		shasum -a "$1" -- "$2" | awk '{print $1}'	# macOS
+	fi
 }
 
 hash_file() {
-  printf 'SHA-1:    %s\nSHA-256:  %s\nSHA-512:  %s\nMD5:      %s\n' \
-    "$(hash_sha 1 "$1")" "$(hash_sha 256 "$1")" "$(hash_sha 512 "$1")" "$(hash_md5 "$1")"
+	printf 'SHA-1:    %s\nSHA-256:  %s\nSHA-512:  %s\nMD5:      %s\n' \
+		"$(hash_sha 1 "$1")" "$(hash_sha 256 "$1")" "$(hash_sha 512 "$1")" "$(hash_md5 "$1")"
 }
 
 files=("$@")
-if [ "${#files[@]}" -eq 0 ]; then
-  read -r -e -p "Enter path to file: " f || exit 1
-  files=("$f")
+if [[ ${#files[@]} -eq 0 ]]; then
+	read -r -e -p "Enter path to file: " f || exit 1
+	files=("$f")
 fi
 
 rc=0
 for f in "${files[@]}"; do
-  if [ ! -f "$f" ]; then
-    echo "File not found: $f" >&2
-    rc=1
-    continue
-  fi
-  echo "${GREEN}== $f${RESET}"
-  hash_file "$f"
+	if [[ ! -f $f ]]; then
+		echo "File not found: $f" >&2
+		rc=1
+		continue
+	fi
+	echo "${GREEN}== $f${RESET}"
+	hash_file "$f"
 done
 exit "$rc"

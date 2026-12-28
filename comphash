@@ -1,23 +1,34 @@
 #!/usr/bin/env bash
-# comphash - compare a file against its published hash.
-#
+###
+##
+##          Name:  comphash
+##       Purpose:  Compare a file against its published hash. Takes FILE,
+##                 optional HASH and ALGO (md5, sha1, sha256, sha512); omitted
+##                 values are prompted. Algorithm auto-detected from hash
+##                 length when not given. Depends on md5sum/shasum or md5/shasum
+##                 (macOS), awk, tr.
+##       Created:  2019-03-17
+## Last Modified:  2026-12-28
+##       Version:  2
+##        Source:  https://github.com/mbonne/compareFilesHash
+###
 # Usage: comphash FILE [HASH] [ALGO]
-#   ALGO: md5, sha1, sha256, sha512
-#   Omit HASH and ALGO to be prompted. Omit ALGO and the algorithm is
-#   detected from the hash length (32=md5, 40=sha1, 64=sha256, 128=sha512).
-#
 # Exit: 0 match, 1 mismatch, 2 usage/input error.
 
 set -u
 
-if [ -t 1 ]; then
-  GREEN=$'\033[32m'; RED=$'\033[31m'; YELLOW=$'\033[33m'; RESET=$'\033[0m'
+if [[ -t 1 ]]; then
+	GREEN=$'\033[32m'
+	RED=$'\033[31m'
+	RESET=$'\033[0m'
 else
-  GREEN=""; RED=""; YELLOW=""; RESET=""
+	GREEN=''
+	RED=''
+	RESET=''
 fi
 
 usage() {
-  cat <<EOF
+	cat <<EOF
 Usage: comphash FILE [HASH] [ALGO]
 
   FILE  path to the file to check
@@ -36,101 +47,100 @@ EOF
 }
 
 case "${1:-}" in
-  -h|--help) usage; exit 0 ;;
+	-h|--help) usage; exit 0 ;;
 esac
-if [ "$#" -gt 3 ]; then
-  echo "${RED}Too many arguments.${RESET}" >&2
-  usage >&2
-  exit 2
+if [[ $# -gt 3 ]]; then
+	echo "${RED}Too many arguments.${RESET}" >&2
+	usage >&2
+	exit 2
 fi
 
 hash_md5() {
-  if command -v md5sum >/dev/null 2>&1; then
-    md5sum -- "$1" | awk '{print $1}'
-  else
-    md5 -q "$1"          # macOS
-  fi
+	if command -v md5sum >/dev/null 2>&1; then
+		md5sum -- "$1" | awk '{print $1}'
+	else
+		md5 -q "$1"		# macOS
+	fi
 }
 
 hash_sha() { # $1 = bit length, $2 = file
-  local tool="sha$1sum"
-  if command -v "$tool" >/dev/null 2>&1; then
-    "$tool" -- "$2" | awk '{print $1}'
-  else
-    shasum -a "$1" -- "$2" | awk '{print $1}'   # macOS
-  fi
+	local tool="sha$1sum"
+	if command -v "$tool" >/dev/null 2>&1; then
+		"$tool" -- "$2" | awk '{print $1}'
+	else
+		shasum -a "$1" -- "$2" | awk '{print $1}'	# macOS
+	fi
 }
 
 compute() { # $1 = algo, $2 = file
-  case "$1" in
-    md5)    hash_md5 "$2" ;;
-    sha1)   hash_sha 1 "$2" ;;
-    sha256) hash_sha 256 "$2" ;;
-    sha512) hash_sha 512 "$2" ;;
-    *) return 1 ;;
-  esac
+	case "$1" in
+		md5)		hash_md5 "$2" ;;
+		sha1)		hash_sha 1 "$2" ;;
+		sha256)	hash_sha 256 "$2" ;;
+		sha512)	hash_sha 512 "$2" ;;
+		*)		return 1 ;;
+	esac
 }
 
 algo_from_len() {
-  case "${#1}" in
-    32) echo md5 ;;
-    40) echo sha1 ;;
-    64) echo sha256 ;;
-    128) echo sha512 ;;
-    *) echo "" ;;
-  esac
+	case "${#1}" in
+		32)	echo md5 ;;
+		40)	echo sha1 ;;
+		64)	echo sha256 ;;
+		128)	echo sha512 ;;
+		*)	echo "" ;;
+	esac
 }
 
 # --- gather file ---
 file="${1:-}"
-if [ -z "$file" ]; then
-  read -r -e -p "Enter path to file: " file || exit 2
+if [[ -z $file ]]; then
+	read -r -e -p "Enter path to file: " file || exit 2
 fi
-if [ ! -f "$file" ]; then
-  echo "${RED}File not found: $file${RESET}" >&2
-  exit 2
+if [[ ! -f $file ]]; then
+	echo "${RED}File not found: $file${RESET}" >&2
+	exit 2
 fi
 
 # --- gather hash ---
 hash="${2:-}"
-if [ -z "$hash" ]; then
-  read -r -e -p "Enter expected hash: " hash || exit 2
+if [[ -z $hash ]]; then
+	read -r -e -p "Enter expected hash: " hash || exit 2
 fi
 # strip whitespace and lowercase so pasted/upper-case hashes work
 hash=$(printf '%s' "$hash" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
-if [ -z "$hash" ]; then
-  echo "${RED}No hash entered.${RESET}" >&2
-  exit 2
+if [[ -z $hash ]]; then
+	echo "${RED}No hash entered.${RESET}" >&2
+	exit 2
 fi
 
 # --- gather algo ---
 algo="${3:-}"
-if [ -z "$algo" ]; then
-  algo=$(algo_from_len "$hash")
+if [[ -z $algo ]]; then
+	algo=$(algo_from_len "$hash")
 fi
-if [ -z "$algo" ]; then
-  # unknown length: ask
-  select a in md5 sha1 sha256 sha512; do
-    [ -n "$a" ] && { algo="$a"; break; }
-  done
+if [[ -z $algo ]]; then
+	# unknown length: ask
+	select a in md5 sha1 sha256 sha512; do
+		[[ -n $a ]] && { algo="$a"; break; }
+	done
 fi
 algo=$(printf '%s' "$algo" | tr '[:upper:]' '[:lower:]')
-if ! compute "$algo" "$file" >/dev/null 2>&1; then
-  echo "${RED}Unknown algorithm: $algo (use md5, sha1, sha256, sha512)${RESET}" >&2
-  usage >&2
-  exit 2
-fi
 
-actual=$(compute "$algo" "$file")
+actual=$(compute "$algo" "$file") || {
+	echo "${RED}Unknown algorithm: $algo (use md5, sha1, sha256, sha512)${RESET}" >&2
+	usage >&2
+	exit 2
+}
 
-if [ "$actual" = "$hash" ]; then
-  echo "${GREEN}MATCH ($algo)${RESET}"
-  echo "  expected: $hash"
-  echo "  actual:   $actual"
-  exit 0
+if [[ $actual = "$hash" ]]; then
+	echo "${GREEN}MATCH ($algo)${RESET}"
+	echo "  expected: $hash"
+	echo "  actual:   $actual"
+	exit 0
 else
-  echo "${RED}MISMATCH ($algo)${RESET}" >&2
-  echo "  expected: $hash" >&2
-  echo "  actual:   $actual" >&2
-  exit 1
+	echo "${RED}MISMATCH ($algo)${RESET}" >&2
+	echo "  expected: $hash" >&2
+	echo "  actual:   $actual" >&2
+	exit 1
 fi
